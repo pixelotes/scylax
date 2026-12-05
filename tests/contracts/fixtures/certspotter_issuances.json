@@ -1,0 +1,41 @@
+[
+  {
+    "id": "17232708246",
+    "tbs_sha256": "93758dd59e719e7d2223e3e35710933905c0ccd6e982d509277587c67225de33",
+    "cert_sha256": "4ee441f6946d02e1971d1a40177a1982105f4299046c4338a9bb16f5fa1ce192",
+    "dns_names": [
+      "*.example.com",
+      "example.com"
+    ],
+    "pubkey_sha256": "48613e13ccf2a48c01e2d4c4fd9abdc0cc9550a1f65d7beddfe9de083487a0ae",
+    "not_before": "2026-09-17T00:00:00Z",
+    "not_after": "2026-12-13T21:47:42Z",
+    "revoked": false
+  },
+  {
+    "id": "17383412688",
+    "tbs_sha256": "b93c1387b02153407254914e0ee4cf75eb9289dbec681d8f3d10dcc2a62ecf9f",
+    "cert_sha256": "56a7acf53c6fb22f50afb016b1b0fb59a9fe2b3524b1aa869f36d8e7ddb0eaad",
+    "dns_names": [
+      "*.example.com",
+      "example.com"
+    ],
+    "pubkey_sha256": "3caa35764bdb43a495e342657678d763385b3574f6b8ec80df76c3332bcc6c54",
+    "not_before": "2026-09-24T00:00:00Z",
+    "not_after": "2026-12-21T09:32:54Z",
+    "revoked": false
+  },
+  {
+    "id": "17433287100",
+    "tbs_sha256": "045a5fd4447d634f703e23c849d4378922d9900c1b81c9ab9e7b1bfc591ebbd8",
+    "cert_sha256": "4ec2d2ad14563fec16af62c6e1959fe7351b6559962d82c87de8eff5dee8d665",
+    "dns_names": [
+      "*.example.com",
+      "example.com"
+    ],
+    "pubkey_sha256": "3116c9c532757d78e27df3dd3360f3486c5bf005aec2693a1705b89497b754a2",
+    "not_before": "2026-09-26T22:34:35Z",
+    "not_after": "2026-12-25T22:43:19Z",
+    "revoked": false
+  }
+]

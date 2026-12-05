@@ -71,9 +71,19 @@ def nvd_cves_for_cpe(cpe23: str, api_key: str | None = None) -> tuple[int, List[
             time.sleep(gap * 2)
             _last_call = time.monotonic()
         st, data = http_get_json(url, headers=headers, timeout=60)
+    if st != 200:
+        return st, []
+    return st, parse_nvd_cves(data)
+
+
+def parse_nvd_cves(data: Any) -> List[Dict[str, Any]]:
+    """[{cve_id, cvss, is_kev, summary}] from an NVD CVE API 2.0 answer.
+
+    CVEs with only a CVSS v2 score are dropped (legacy noise).
+    """
     items: List[Dict[str, Any]] = []
-    if st != 200 or not isinstance(data, dict):
-        return st, items
+    if not isinstance(data, dict):
+        return items
     for vuln in data.get("vulnerabilities") or []:
         cve = vuln.get("cve") or {}
         cid = cve.get("id")
@@ -87,13 +97,18 @@ def nvd_cves_for_cpe(cpe23: str, api_key: str | None = None) -> tuple[int, List[
             "",
         )
         items.append({"cve_id": cid, "cvss": cvss, "is_kev": False, "summary": desc.strip()})
-    return st, items
+    return items
 
 
 def load_kev_ids() -> Set[str]:
     """CVE IDs in the CISA Known Exploited Vulnerabilities catalogue (empty on failure)."""
     st, data = http_get_json(KEV_URL, timeout=60)
-    if st != 200 or not isinstance(data, dict):
+    return parse_kev_ids(data) if st == 200 else set()
+
+
+def parse_kev_ids(data: Any) -> Set[str]:
+    """CVE IDs from the CISA KEV JSON feed."""
+    if not isinstance(data, dict):
         return set()
     return {
         str(v.get("cveID")).strip()
