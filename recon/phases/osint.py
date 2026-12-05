@@ -157,18 +157,10 @@ def _phase1(ctx: RunContext, dm: DependencyManager, log: Logger, sf_args: list[s
         if status == 200 and data is not None:
             crt_file = ctx.raw_dir / f"crtsh_{d}.json"
             crt_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
-            if isinstance(data, list):
-                for item in data:
-                    if isinstance(item, dict) and "name_value" in item:
-                        nv_raw = str(item["name_value"])
-                        for name_line in nv_raw.splitlines():
-                            _ct_note(name_line, item.get("not_before", ""))
-                            nl = name_line.strip().lower()
-                            if nl.startswith("*."):
-                                nl = nl[2:]
-                            if nl:
-                                found_crt.append(nl)
-                                all_raw_lines.append(nl)
+            for nl, not_before in parse_crtsh(data):
+                _ct_note(nl, not_before)
+                found_crt.append(nl)
+                all_raw_lines.append(nl)
 
         record_virtual_cmd(
             ctx.console_dir,
@@ -225,11 +217,9 @@ def _phase1(ctx: RunContext, dm: DependencyManager, log: Logger, sf_args: list[s
     missing = [h for h in subdomains if is_hash_label(h) and h not in ct_first_seen][:60]
     for h in missing:
         st, data = http_get_json(f"https://crt.sh/?q={urllib.parse.quote(h)}&output=json", timeout=60)
-        if st == 200 and isinstance(data, list):
-            for item in data:
-                if isinstance(item, dict):
-                    for name_line in str(item.get("name_value", "")).splitlines():
-                        _ct_note(name_line, item.get("not_before", ""))
+        if st == 200:
+            for nl, not_before in parse_crtsh(data):
+                _ct_note(nl, not_before)
         time.sleep(1.0)
     if missing:
         record_virtual_cmd(
@@ -275,18 +265,128 @@ def _certspotter_names(domain: str, note, max_pages: int = 20) -> list[str]:
         st, data = http_get_json(url, timeout=60)
         if st != 200 or not isinstance(data, list) or not data:
             break
-        for item in data:
-            for n in item.get("dns_names") or []:
-                n = str(n).strip().lower()
-                if n.startswith("*."):
-                    n = n[2:]
-                if n:
-                    names.append(n)
-                    note(n, item.get("not_before", ""))
-        after = str(data[-1].get("id", ""))
+        for n, not_before in parse_certspotter(data):
+            names.append(n)
+            note(n, not_before)
+        last = data[-1]
+        after = str(last.get("id", "")) if isinstance(last, dict) else ""
         if not after:
             break
     return names
+
+
+# --- Response parsers for external sources -----------------------------------
+# Pure functions so tests/test_contracts.py can check them against recorded
+# responses: a format change upstream then fails a test instead of silently
+# producing empty results.
+
+
+def _ct_name(raw: Any) -> str:
+    name = str(raw).strip().lower()
+    return name[2:] if name.startswith("*.") else name
+
+
+def parse_crtsh(data: Any) -> list[tuple[str, str]]:
+    """(hostname, not_before) pairs from a crt.sh ``output=json`` answer.
+
+    ``name_value`` holds one or more names separated by newlines; wildcards
+    lose their ``*.`` prefix.
+    """
+    out: list[tuple[str, str]] = []
+    if not isinstance(data, list):
+        return out
+    for item in data:
+        if not isinstance(item, dict) or "name_value" not in item:
+            continue
+        not_before = str(item.get("not_before") or "")
+        for line in str(item["name_value"]).splitlines():
+            name = _ct_name(line)
+            if name:
+                out.append((name, not_before))
+    return out
+
+
+def parse_certspotter(data: Any) -> list[tuple[str, str]]:
+    """(hostname, not_before) pairs from a certspotter ``/v1/issuances`` page."""
+    out: list[tuple[str, str]] = []
+    if not isinstance(data, list):
+        return out
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        not_before = str(item.get("not_before") or "")
+        for raw in item.get("dns_names") or []:
+            name = _ct_name(raw)
+            if name:
+                out.append((name, not_before))
+    return out
+
+
+def hibp_breach_row(b: dict[str, Any]) -> dict[str, str]:
+    """The fields Scylax keeps from one HIBP breach object (catalogue or account)."""
+    data_classes = b.get("DataClasses") or []
+    return {
+        "name": str(b.get("Name") or ""),
+        "title": str(b.get("Title") or b.get("Name") or ""),
+        "breach_date": str(b.get("BreachDate") or ""),
+        "pwn_count": str(b.get("PwnCount") or "0"),
+        "data_classes": (
+            ";".join(str(c) for c in data_classes) if isinstance(data_classes, list) else str(data_classes)
+        ),
+        "is_verified": str(bool(b.get("IsVerified", False))),
+        "is_sensitive": str(bool(b.get("IsSensitive", False))),
+    }
+
+
+def parse_xposedornot_names(data: Any) -> list[str]:
+    """Breach names from an XposedOrNot ``/v1/check-email`` answer, deduplicated.
+
+    The free API returns ``{"breaches": [["BreachA", "BreachB"]]}``; a flat
+    list is accepted too.
+    """
+    if not isinstance(data, dict):
+        return []
+    names: list[str] = []
+    for item in data.get("breaches") or []:
+        if isinstance(item, list):
+            names.extend(str(x) for x in item if x)
+        elif item:
+            names.append(str(item))
+    return list(dict.fromkeys(names))
+
+
+def parse_cvedb_item(item: dict[str, Any]) -> dict[str, Any]:
+    """{cve_id, cvss, is_kev, summary} from one Shodan CVEDB CVE object.
+
+    Used for ``/cve/{id}`` answers and for each entry of ``/cves?cpe23=``;
+    ``cve_id`` is empty when the object names no CVE.
+    """
+    cid = item.get("cve_id") or item.get("cve") or item.get("id") or ""
+    cvss_val = item.get("cvss") if item.get("cvss") is not None else item.get("cvss_v3")
+    return {
+        "cve_id": str(cid),
+        "cvss": str(cvss_val) if cvss_val is not None else "",
+        "is_kev": bool(item.get("kev") or item.get("is_kev") or False),
+        "summary": str(item.get("summary") or item.get("description") or "").strip(),
+    }
+
+
+def parse_cvedb_cve(data: dict[str, Any]) -> dict[str, Any]:
+    """{cvss, is_kev, summary} from a Shodan CVEDB ``/cve/{id}`` answer."""
+    row = parse_cvedb_item(data)
+    return {"cvss": row["cvss"], "is_kev": row["is_kev"], "summary": row["summary"]}
+
+
+def shodan_host_summary(data: dict[str, Any], ip: str = "") -> dict[str, Any]:
+    """The Shodan Host API fields shown in the console log for one IP."""
+    return {
+        "ip": ip or data.get("_ip") or data.get("ip_str", ""),
+        "org": data.get("org", ""),
+        "hostnames": data.get("hostnames", []),
+        "ports": data.get("ports", []),
+        "vulns": len(data.get("vulns", [])),
+        "last_update": data.get("last_update", ""),
+    }
 
 
 def phase2(ctx: RunContext, dm: DependencyManager, log: Logger) -> None:
@@ -815,18 +915,7 @@ def phase7(ctx: RunContext, dm: DependencyManager, log: Logger) -> None:
 
         masked_lines: list[str] = []
         for rec in shodan_records:
-            masked_lines.append(
-                json.dumps(
-                    {
-                        "ip": rec.get("_ip", ""),
-                        "org": rec.get("org", ""),
-                        "hostnames": rec.get("hostnames", []),
-                        "ports": rec.get("ports", []),
-                        "vulns": len(rec.get("vulns", [])),
-                        "last_update": rec.get("last_update", ""),
-                    }
-                )
-            )
+            masked_lines.append(json.dumps(shodan_host_summary(rec, rec.get("_ip", ""))))
         record_virtual_cmd(
             ctx.console_dir,
             "7",
@@ -912,10 +1001,7 @@ def phase7(ctx: RunContext, dm: DependencyManager, log: Logger) -> None:
             "summary": "",
         }
         if st == 200 and isinstance(data, dict):
-            cvss_val = data.get("cvss") if data.get("cvss") is not None else data.get("cvss_v3")
-            res_info["cvss"] = str(cvss_val) if cvss_val is not None else ""
-            res_info["is_kev"] = bool(data.get("kev") or False)
-            res_info["summary"] = str(data.get("summary") or "").strip()
+            res_info = parse_cvedb_cve(data)
             lookup_units.mark(unit_key, res_info)
         else:
             cve_failed.add(cve_id)
@@ -975,23 +1061,9 @@ def phase7(ctx: RunContext, dm: DependencyManager, log: Logger) -> None:
             if isinstance(raw_cves, list):
                 for item in raw_cves:
                     if isinstance(item, dict):
-                        cid = item.get("cve_id") or item.get("cve") or item.get("id") or ""
-                        cvss_val = (
-                            item.get("cvss")
-                            if item.get("cvss") is not None
-                            else item.get("cvss_v3")
-                        )
-                        is_kev = bool(item.get("kev") or item.get("is_kev") or False)
-                        summ = str(item.get("summary") or item.get("description") or "").strip()
-                        if cid:
-                            items.append(
-                                {
-                                    "cve_id": str(cid),
-                                    "cvss": str(cvss_val) if cvss_val is not None else "",
-                                    "is_kev": is_kev,
-                                    "summary": summ,
-                                }
-                            )
+                        row = parse_cvedb_item(item)
+                        if row["cve_id"]:
+                            items.append(row)
                     elif isinstance(item, str) and item.strip():
                         cid = item.strip()
                         c_info = fetch_cve(cid)
@@ -1420,30 +1492,10 @@ def _xposedornot_account_breaches(
             ctx.console_dir, "9", display_cmd, json.dumps(data, indent=2),
             title=f"XposedOrNot account breaches ({em})",
         )
-        raw = data.get("breaches") or []
-        # The free API returns [["BreachA", "BreachB"]]; accept a flat list too.
-        names: list[str] = []
-        for item in raw:
-            if isinstance(item, list):
-                names.extend(str(x) for x in item if x)
-            elif item:
-                names.append(str(item))
         em_rows: list[dict[str, Any]] = []
-        for name in dict.fromkeys(names):
+        for name in parse_xposedornot_names(data):
             d = _hibp_breach_details(name) or {}
-            classes = d.get("DataClasses") or []
-            em_rows.append(
-                {
-                    "email": em,
-                    "name": name,
-                    "title": str(d.get("Title") or name),
-                    "breach_date": str(d.get("BreachDate") or ""),
-                    "pwn_count": str(d.get("PwnCount") or "0"),
-                    "data_classes": ";".join(str(c) for c in classes) if isinstance(classes, list) else str(classes),
-                    "is_verified": str(bool(d.get("IsVerified", False))),
-                    "is_sensitive": str(bool(d.get("IsSensitive", False))),
-                }
-            )
+            em_rows.append({"email": em, **hibp_breach_row({**d, "Name": name})})
         results.extend(em_rows)
         units.mark(unit_key, em_rows)
     return results
@@ -1485,24 +1537,7 @@ def run_hibp_breaches(
             raw_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
             for b in data:
                 if isinstance(b, dict):
-                    data_classes = b.get("DataClasses") or []
-                    dc_str = (
-                        ";".join(str(c) for c in data_classes)
-                        if isinstance(data_classes, list)
-                        else str(data_classes)
-                    )
-                    domain_breaches.append(
-                        {
-                            "domain": d,
-                            "name": str(b.get("Name") or ""),
-                            "title": str(b.get("Title") or b.get("Name") or ""),
-                            "breach_date": str(b.get("BreachDate") or ""),
-                            "pwn_count": str(b.get("PwnCount") or "0"),
-                            "data_classes": dc_str,
-                            "is_verified": str(bool(b.get("IsVerified", False))),
-                            "is_sensitive": str(bool(b.get("IsSensitive", False))),
-                        }
-                    )
+                    domain_breaches.append({"domain": d, **hibp_breach_row(b)})
         elif status == 404:
             record_virtual_cmd(
                 ctx.console_dir,
@@ -1566,24 +1601,7 @@ def run_hibp_breaches(
                 em_rows: list[dict[str, Any]] = []
                 for b in data:
                     if isinstance(b, dict):
-                        data_classes = b.get("DataClasses") or []
-                        dc_str = (
-                            ";".join(str(c) for c in data_classes)
-                            if isinstance(data_classes, list)
-                            else str(data_classes)
-                        )
-                        em_rows.append(
-                            {
-                                "email": em,
-                                "name": str(b.get("Name") or ""),
-                                "title": str(b.get("Title") or b.get("Name") or ""),
-                                "breach_date": str(b.get("BreachDate") or ""),
-                                "pwn_count": str(b.get("PwnCount") or "0"),
-                                "data_classes": dc_str,
-                                "is_verified": str(bool(b.get("IsVerified", False))),
-                                "is_sensitive": str(bool(b.get("IsSensitive", False))),
-                            }
-                        )
+                        em_rows.append({"email": em, **hibp_breach_row(b)})
                 account_breaches.extend(em_rows)
                 units.mark(unit_key, em_rows)
             elif status == 404:

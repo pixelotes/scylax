@@ -1,0 +1,132 @@
+{
+  "cves": [
+    {
+      "cve_id": "CVE-2026-123158",
+      "summary": "sshd in OpenSSH before 10.6p2 on Linux, when musl libc is used without PAM, lacks a workaround for a password authentication bypass (related to misinterpretation of whether a string is intended to be a password hash). For some configurations of accounts, any password between 256 and 1024 characters succeeds. An example of a platform using musl libc without PAM is Alpine Linux.",
+      "cvss": 8.1,
+      "cvss_version": 3.0,
+      "cvss_v2": null,
+      "cvss_v3": 8.1,
+      "cvss_v4": null,
+      "epss": 0.89631,
+      "ranking_epss": 0.9986,
+      "kev": true,
+      "propose_action": "OpenBSD OpenSSH on Linux contains an unexpected status code or return value vulnerability that could allow for authentication bypass.",
+      "ransomware_campaign": "Unknown",
+      "references": [
+        "https://github.com/leonjza/sshhole-lab",
+        "https://github.com/openssh/openssh-portable/commit/4353fdc43ef646c43a8dda7025cc1a898caf1482"
+      ],
+      "vendor": null,
+      "product": null,
+      "version": null,
+      "published_time": "2026-11-05T16:17:47",
+      "euvd": {
+        "id": "EUVD-2026-117552",
+        "description": "sshd in OpenSSH before 10.6p2 on Linux, when musl libc is used without PAM, lacks a workaround for a password authentication bypass (related to misinterpretation of whether a string is intended to be a password hash). For some configurations of accounts, any password between 256 and 1024 characters succeeds. An example of a platform using musl libc without PAM is Alpine Linux.",
+        "published_time": "2026-11-05T15:46:26",
+        "cvss": 8.1,
+        "cvss_version": "3.1",
+        "epss": 0.8963,
+        "assigner": "mitre",
+        "references": [
+          "https://www.openssh.org/releasenotes.html#10.6p2",
+          "https://github.com/openssh/openssh-portable/commit/4353fdc43ef646c43a8dda7025cc1a898caf1482",
+          "https://news.ycombinator.com/item?id=50377976",
+          "https://news.ycombinator.com/item?id=50378228",
+          "https://marc.info/?l=openssh-unix-dev&m=179388064263131&w=2",
+          "https://hachyderm.io/@damienmiller/117563026759098135",
+          "https://github.com/predkambrij/sshhole-repro",
+          "https://github.com/leonjza/sshhole-lab"
+        ],
+        "products": [
+          "OpenSSH"
+        ],
+        "vendors": [
+          "OpenBSD"
+        ]
+      },
+      "ghsa": null
+    },
+    {
+      "cve_id": "CVE-2026-106583",
+      "summary": "In ssh in OpenSSH before 10.6, a $ or \\ character can occur in a command-line username, leading to injection.",
+      "cvss": 2.5,
+      "cvss_version": 3.0,
+      "cvss_v2": null,
+      "cvss_v3": 2.5,
+      "cvss_v4": null,
+      "epss": 0.00151,
+      "ranking_epss": 0.0224,
+      "kev": false,
+      "propose_action": null,
+      "ransomware_campaign": null,
+      "references": [
+        "https://www.openssh.org/releasenotes.html#10.6"
+      ],
+      "vendor": null,
+      "product": null,
+      "version": null,
+      "published_time": "2026-10-07T00:17:20",
+      "euvd": {
+        "id": "EUVD-2026-94104",
+        "description": "In ssh in OpenSSH before 10.6, a $ or \\ character can occur in a command-line username, leading to injection.",
+        "published_time": "2026-10-06T23:42:14",
+        "cvss": 2.5,
+        "cvss_version": "3.1",
+        "epss": 0.0015,
+        "assigner": "mitre",
+        "references": [
+          "https://www.openssh.org/releasenotes.html#10.6"
+        ],
+        "products": [
+          "OpenSSH"
+        ],
+        "vendors": [
+          "OpenBSD"
+        ]
+      },
+      "ghsa": null
+    },
+    {
+      "cve_id": "CVE-2026-106587",
+      "summary": "In sshd in OpenSSH before 10.6, the value \"none\" for a configuration option is sometimes interpreted as a filename but was intended to mean that a feature is disabled.",
+      "cvss": 3.6,
+      "cvss_version": 3.0,
+      "cvss_v2": null,
+      "cvss_v3": 3.6,
+      "cvss_v4": null,
+      "epss": 0.00186,
+      "ranking_epss": 0.04763,
+      "kev": false,
+      "propose_action": null,
+      "ransomware_campaign": null,
+      "references": [
+        "https://www.openssh.org/releasenotes.html#10.6"
+      ],
+      "vendor": null,
+      "product": null,
+      "version": null,
+      "published_time": "2026-10-06T22:17:06",
+      "euvd": {
+        "id": "EUVD-2026-94048",
+        "description": "In sshd in OpenSSH before 10.6, the value \"none\" for a configuration option is sometimes interpreted as a filename but was intended to mean that a feature is disabled.",
+        "published_time": "2026-10-06T21:01:44",
+        "cvss": 3.6,
+        "cvss_version": "3.1",
+        "epss": 0.0019,
+        "assigner": "mitre",
+        "references": [
+          "https://www.openssh.org/releasenotes.html#10.6"
+        ],
+        "products": [
+          "OpenSSH"
+        ],
+        "vendors": [
+          "OpenBSD"
+        ]
+      },
+      "ghsa": null
+    }
+  ]
+}

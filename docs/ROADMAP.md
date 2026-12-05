@@ -22,13 +22,10 @@ Ground rules for everything below:
 | Ruff lint job in CI (pinned version, `ruff.toml`). | `.github/workflows/ci.yml` | #19, #20 |
 | pip-audit of the Python venvs in the Docker image, on Dockerfile changes and weekly. Fails only on new vulnerabilities that have a fix. | `.github/workflows/deps-audit.yml` | #21 |
 | Resume and scheduler gaps: a second Ctrl-C force-exits, setup crashes are recorded, phase C retries hosts the limiter abandoned, phase 7 CPE/CVE lookups are saved as resume units. | `recon/scheduler.py`, `recon/cli.py` | #21 |
+| Contract tests for external sources: recorded fixtures for crt.sh, certspotter, HIBP, XposedOrNot, Shodan (CVEDB and host) and NVD/KEV, with response parsers pulled out as pure functions. A weekly job runs the same checks against the real APIs. The Shodan host fixture is built from the docs, not recorded. | `tests/test_contracts.py`, `.github/workflows/contracts.yml` | |
 
 ## Next
 
-- [ ] **Contract tests for external sources.** Recorded fixtures for crt.sh,
-  NVD, HIBP, XposedOrNot and Shodan, so a change in their response format
-  fails a test instead of silently producing empty results. Optionally a
-  scheduled job that hits the real APIs.
 - [ ] **SpiderFoot dependencies.** SpiderFoot master pins `cryptography`
   3.4.8, `lxml` 4.9.4 and `pyopenssl` 21.0.0, with 15 known vulnerabilities
   that have fixes. They are accepted in `.github/pip-audit-ignore.txt` for now.

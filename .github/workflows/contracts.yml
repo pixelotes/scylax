@@ -1,0 +1,31 @@
+name: External API contracts
+
+# Runs tests/test_contracts.py against the real APIs (crt.sh, certspotter,
+# HIBP catalogue, XposedOrNot, Shodan CVEDB/host, NVD, CISA KEV). A changed
+# response format fails here instead of silently producing empty results in a
+# run. Unreachable or throttled APIs skip their test. The offline half of the
+# same file runs in ci.yml on every push.
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run contract tests against the real APIs
+        env:
+          SCYLAX_LIVE_CONTRACTS: "1"
+          # Optional: without them Shodan host is skipped and NVD runs keyless.
+          SHODAN_API_KEY: ${{ secrets.SHODAN_API_KEY }}
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: python -m unittest tests.test_contracts -v

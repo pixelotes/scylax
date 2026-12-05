@@ -1,0 +1,13 @@
+{
+  "breaches": [
+    [
+      "Xsplit",
+      "StarTribune",
+      "Glofox",
+      "GeniusU",
+      "Cafepress"
+    ]
+  ],
+  "email": "test@example.com",
+  "status": "success"
+}
